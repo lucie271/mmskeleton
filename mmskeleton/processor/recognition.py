@@ -6,7 +6,32 @@ from mmskeleton.utils import call_obj, import_obj, load_checkpoint
 from mmcv.runner import Runner
 from mmcv import Config, ProgressBar
 from mmcv.parallel import MMDataParallel
+import logging
+import sys
+import os
 
+
+def _build_logger(work_dir, name="mmskeleton", level=logging.INFO):
+    logger = logging.getLogger(name)
+    logger.setLevel(level)
+    logger.propagate = False  # don't double-log to root
+
+    # Add handlers only once
+    if not logger.handlers:
+        fmt = logging.Formatter("[%(asctime)s] %(levelname)s - %(message)s")
+
+        sh = logging.StreamHandler(stream=sys.stdout)
+        sh.setLevel(level)
+        sh.setFormatter(fmt)
+        logger.addHandler(sh)
+
+        os.makedirs(work_dir, exist_ok=True)
+        fh = logging.FileHandler(os.path.join(work_dir, "train.log"))
+        fh.setLevel(level)
+        fh.setFormatter(fmt)
+        logger.addHandler(fh)
+
+    return logger
 
 def test(model_cfg,
          dataset_cfg,
@@ -55,6 +80,7 @@ def test(model_cfg,
     labels = np.concatenate(labels)
 
     print('Top 1: {:.2f}%'.format(100 * topk_accuracy(results, labels, 1)))
+    print('Top 2: {:.2f}%'.format(100 * topk_accuracy(results, labels, 2))) 
     print('Top 5: {:.2f}%'.format(100 * topk_accuracy(results, labels, 5)))
 
 
@@ -104,10 +130,12 @@ def train(
 
     model = MMDataParallel(model, device_ids=range(gpus)).cuda()
     loss = call_obj(**loss_cfg)
-
+    def batch_processor_with_loss(model, datas, train_mode):
+        return batch_processor(model, datas, train_mode, loss)
     # build runner
     optimizer = call_obj(params=model.parameters(), **optimizer_cfg)
-    runner = Runner(model, batch_processor, optimizer, work_dir, log_level)
+    logger = _build_logger(work_dir, level=int(log_level) if isinstance(log_level, (int, float)) else logging.INFO)
+    runner = Runner(model, batch_processor_with_loss, optimizer, work_dir, logger)
     runner.register_training_hooks(**training_hooks)
 
     if resume_from:
@@ -117,7 +145,7 @@ def train(
 
     # run
     workflow = [tuple(w) for w in workflow]
-    runner.run(data_loaders, workflow, total_epochs, loss=loss)
+    runner.run(data_loaders, workflow, total_epochs)
 
 
 # process a batch of data

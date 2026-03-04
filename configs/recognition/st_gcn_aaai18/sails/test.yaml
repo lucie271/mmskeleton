@@ -1,0 +1,20 @@
+processor_cfg:
+  type: "processor.recognition.test"
+  checkpoint: /orcd/scratch/bcs/001/sensein/sails/stgcn_runs/hrnet_run1/epoch_40.pth #set this
+
+  model_cfg:
+    type: "models.backbones.ST_GCN_18"
+    in_channels: 3
+    num_class: 9
+    edge_importance_weighting: True
+    graph_cfg:
+      layout: "coco"
+      strategy: "spatial"
+
+  dataset_cfg:
+    type: "deprecated.datasets.skeleton_feeder.SkeletonFeeder"
+    data_path: /orcd/scratch/bcs/001/sensein/sails/2d_keypoints_gesture/prepared/hrnet/test/data.npy #set this
+    label_path: /orcd/scratch/bcs/001/sensein/sails/2d_keypoints_gesture/prepared/hrnet/test/label.pkl #set this
+
+  gpu_batch_size: 64
+  gpus: -1

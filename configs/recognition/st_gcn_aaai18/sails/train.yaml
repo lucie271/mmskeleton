@@ -1,0 +1,50 @@
+processor_cfg:
+  type: 'processor.recognition.train'
+  work_dir: /orcd/scratch/bcs/001/sensein/sails/stgcn_runs/hrnet_run1
+  model_cfg:
+    type: 'models.backbones.ST_GCN_18'
+    in_channels: 3
+    num_class: 9   # <-- set this
+    edge_importance_weighting: True
+    graph_cfg:
+      layout: 'coco'
+      strategy: 'spatial'
+
+  loss_cfg:
+    type: 'torch.nn.CrossEntropyLoss'
+
+  dataset_cfg:
+    - type: 'deprecated.datasets.skeleton_feeder.SkeletonFeeder'
+      data_path: /orcd/scratch/bcs/001/sensein/sails/2d_keypoints_gesture/prepared/hrnet/train/data.npy 
+      label_path: /orcd/scratch/bcs/001/sensein/sails/2d_keypoints_gesture/prepared/hrnet/train/label.pkl # <- set this
+      random_choose: True
+      random_move: True
+      window_size: 150
+      debug: True
+    - type: 'deprecated.datasets.skeleton_feeder.SkeletonFeeder'
+      data_path: /orcd/scratch/bcs/001/sensein/sails/2d_keypoints_gesture/prepared/hrnet/val/data.npy #<- set this
+      label_path: /orcd/scratch/bcs/001/sensein/sails/2d_keypoints_gesture/prepared/hrnet/val/label.pkl # <- set this
+
+  batch_size: 16
+  gpus: 1
+
+  optimizer_cfg:
+    type: 'torch.optim.SGD'
+    lr: 0.1
+    momentum: 0.9
+    nesterov: true
+    weight_decay: 0.0001
+
+  workflow: [['train', 5], ['val', 1]]
+  total_epochs: 80
+  log_level: 0
+  training_hooks:
+    lr_config:
+      policy: 'step'
+      step: [20, 30, 40, 50]
+    log_config:
+      interval: 1
+      hooks:
+        - type: TextLoggerHook
+    checkpoint_config:
+      interval: 5

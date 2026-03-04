@@ -1,5 +1,4 @@
 from mmcv.runner import load_checkpoint as mmcv_load_checkpoint
-from mmcv.runner.checkpoint import load_url_dist
 import urllib
 
 
@@ -11,6 +10,16 @@ mmskeleton_model_urls = {
     'pose_estimation/pose_hrnet_w32_256x192': 'https://open-mmlab.s3.ap-northeast-2.amazonaws.com/mmskeleton/models/pose_estimation/pose_hrnet_w32_256x192-76ea353b.pth',
     'mmdet/cascade_rcnn_r50_fpn_20e': 'https://s3.ap-northeast-2.amazonaws.com/open-mmlab/mmdetection/models/cascade_rcnn_r50_fpn_20e_20181123-db483a09.pth',
 }  # yapf: disable
+
+def _load_url(url,model_dir=None):
+    if load_url_dist is not None:
+        return load_url_dist(url,model_dir=model_dir)
+
+    try :
+        from mmcv.runner.checkpoint import load_url_dist
+        return load_url_dist(url,model_dir=model_dir)
+    except Exception as e:
+        raise ImportError(f"Load url not available in this environement {e}.")
 
 
 def load_checkpoint(model, filename, *args, **kwargs):
@@ -30,9 +39,10 @@ def get_mmskeleton_url(filename):
 
 
 def cache_checkpoint(filename):
+
     try:
         filename = get_mmskeleton_url(filename)
-        load_url_dist(get_mmskeleton_url(filename))
+        _load_url(get_mmskeleton_url(filename))
     except (urllib.error.HTTPError, urllib.error.URLError) as e:
         raise Exception(url_error_message.format(filename)) from e
 
